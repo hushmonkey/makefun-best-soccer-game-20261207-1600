@@ -1,4 +1,3 @@
-
 export const ACT_CONFIRM=1, ACT_PAUSE=2, ACT_SHOOT=4, ACT_PASS=8, ACT_SPRINT=16, ACT_SWITCH=32;
 export function createInput(canvas){
  const keys=new Set(); let actions=0; let mouse={x:640,y:360,down:false,clicked:false};

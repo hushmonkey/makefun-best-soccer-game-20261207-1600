@@ -1,4 +1,3 @@
-
 export const FIELD={w:1280,h:720};
 export const STEP=1/60;
 export const MATCH_SECONDS=180;

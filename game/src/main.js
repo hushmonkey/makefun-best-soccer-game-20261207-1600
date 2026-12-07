@@ -1,5 +1,4 @@
-
-import {STEP,MATCH_SECONDS} from './config.js';
+import {STEP} from './config.js';
 import {createRandom} from './random.js';
 import {createWorld,EV_GOAL_HOME,EV_GOAL_AWAY,EV_END,EV_KICK,EV_WHISTLE} from './world.js';
 import {createInput,ACT_CONFIRM,ACT_PAUSE,ACT_SHOOT,ACT_PASS,ACT_SWITCH} from './input.js';
@@ -17,15 +16,8 @@ const renderer=createRenderer(canvas);
 const sound=createSound();
 
 function announce(m){ if(status) status.textContent=m; }
-function bestTeammateAhead(){
-  const me=world.getControlled(); if(!me) return null;
-  let best=null,bd=-1e9;
-  for(const p of world.players){ if(p!==me&&p.team===me.team){ const s=(p.x-world.state.ball.x)*(me.team==='home'?1:-1) - Math.abs(p.y-world.state.ball.y)*0.3; if(s>bd){bd=s;best=p;} } }
-  return best;
-}
 function pickSwitch(){
   const st=world.state;
-  // closest home player to ball (excluding GK unless closest by far)
   let bestIdx=0,bd=1e18;
   st.players.forEach((p,i)=>{ if(p.team!=='home') return; const w=p.role==='GK'?1.6:1; const d=Math.hypot(p.x-st.ball.x,p.y-st.ball.y)*w; if(d<bd){bd=d;bestIdx=i;} });
   world.setControlled(bestIdx);
@@ -46,7 +38,6 @@ function runGame(){
   let controlled=4;
   world.setControlled(controlled);
   let acc=0,last=performance.now();
-  // M mute
   addEventListener('keydown',e=>{ if(e.code==='KeyM'){ const m=sound.toggleMute(); announce(m?'Muted':'Sound on'); }});
   function startMatch(){
     world.reset(); controlled=4; world.setControlled(controlled);
@@ -65,7 +56,6 @@ function runGame(){
       const st=world.state; const me=world.getControlled();
       if(st.ball.owner===me){
         if(a&ACT_SHOOT){
-          // aim: mouse if moved recently else opponent goal
           const gx=me.team==='home'?1240:40;
           const mx=input.mouse.x,my=input.mouse.y;
           const distM=Math.hypot(mx-me.x,my-me.y);
@@ -74,7 +64,6 @@ function runGame(){
           const ev=world.controlledShoot(tx,ty); if(ev){sound.kick(); announce('Shot!');}
         }
         if(a&ACT_PASS){ const ev=world.controlledPass(); if(ev){sound.kick(); announce('Pass');} }
-        // Space also shoots when confirm? Space is ACT_CONFIRM+ACT_PASS combo in input; treat confirm as shoot if near goal else pass
         if((a&ACT_CONFIRM) && !(a&ACT_SHOOT)){
           const gx=me.team==='home'?1240:40;
           const dg=Math.hypot(gx-st.ball.x,360-st.ball.y);
@@ -82,7 +71,6 @@ function runGame(){
           else { world.controlledPass(); sound.kick(); }
         }
       } else {
-        // not owner: J/K = sprint burst tackle attempt (just feedback)
         if(a&ACT_SHOOT){ announce('Chase the ball — run into it to win it'); }
       }
     } else if(screen===SCREEN_PAUSED){

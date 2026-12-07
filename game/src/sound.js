@@ -1,4 +1,3 @@
-
 export function createSound(){
  let ctx=null; let muted=false;
  function ensure(){ if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } if(ctx&&ctx.state==='suspended') ctx.resume(); return ctx; }
