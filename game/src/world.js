@@ -3,17 +3,18 @@ export const EV_GOAL_HOME=1, EV_GOAL_AWAY=2, EV_END=4, EV_KICK=8, EV_WHISTLE=16;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-function makePlayer(team,role,x,y,homeX,homeY){
- return {team,role,x,y,vx:0,vy:0,r:16,homeX,homeY,speed: role==='GK'?210: role==='FW'?255:235, kickCd:0};
+function makePlayer(team,role,x,y,homeX,homeY,number){
+ return {team,role,x,y,vx:0,vy:0,r:16,homeX,homeY,number, speed: role==='GK'?210: role==='FW'?255:235, kickCd:0, stamina:1};
 }
-// formations 5v5: GK DF DF MF FW
+// formations 5v5: GK DF DF MF FW. Shirt numbers: GK 1, DF 4/5, MF 8, FW 9.
 function formation(sign, gx){
+ const team = sign==='home'?'home':'away';
  const p=[];
- p.push(makePlayer(sign==='home'?'home':'away','GK', sign==='home'?gx:1280-gx,360, sign==='home'?gx:1280-gx,360));
- p.push(makePlayer(sign==='home'?'home':'away','DF', sign==='home'?260:1020,220, sign==='home'?260:1020,220));
- p.push(makePlayer(sign==='home'?'home':'away','DF', sign==='home'?260:1020,500, sign==='home'?260:1020,500));
- p.push(makePlayer(sign==='home'?'home':'away','MF', sign==='home'?470:810,360, sign==='home'?470:810,360));
- p.push(makePlayer(sign==='home'?'home':'away','FW', sign==='home'?700:580,360, sign==='home'?700:580,360));
+ p.push(makePlayer(team,'GK', sign==='home'?gx:1280-gx,360, sign==='home'?gx:1280-gx,360, 1));
+ p.push(makePlayer(team,'DF', sign==='home'?260:1020,220, sign==='home'?260:1020,220, 4));
+ p.push(makePlayer(team,'DF', sign==='home'?260:1020,500, sign==='home'?260:1020,500, 5));
+ p.push(makePlayer(team,'MF', sign==='home'?470:810,360, sign==='home'?470:810,360, 8));
+ p.push(makePlayer(team,'FW', sign==='home'?700:580,360, sign==='home'?700:580,360, 9));
  return p;
 }
 
@@ -64,10 +65,20 @@ export function createWorld(rand){
    }
    return {x: clamp(p.homeX+(b.x-p.homeX)*0.35,80,1200), y: clamp(p.homeY+(b.y-p.homeY)*0.35,90,630)};
  }
+ function sprintFactor(p, sprint){
+  if(p.role==='GK') return sprint ? 1.35 : 1;
+  const draining = sprint || Math.hypot(p.vx,p.vy) > 200;
+  if(draining) p.stamina = Math.max(0, p.stamina - 0.18/60);
+  else p.stamina = Math.min(1, p.stamina + 0.10/60);
+  const tired = p.stamina < 0.25;
+  if(sprint && !tired) return 1.4;
+  if(tired) return 0.82;
+  return 1;
+ }
  function movePlayer(p, tx,ty, dt, sprint){
    const dx=tx-p.x, dy=ty-p.y; const d=Math.hypot(dx,dy);
    if(d<4){ p.vx*=0.8; p.vy*=0.8; return; }
-   let sp=p.speed*(sprint?1.35:1);
+   let sp=p.speed*sprintFactor(p, sprint);
    if(p.role==='GK') sp*=1.25;
    const wantVx=dx/d*sp, wantVy=dy/d*sp;
    p.vx += (wantVx-p.vx)*Math.min(1,dt*8);
@@ -103,7 +114,16 @@ export function createWorld(rand){
       if(p.kickCd>0) p.kickCd-=dt;
       if(i===controlledIdx && input){
         const v=input.vec();
-        const sp=p.speed*(v.sprint?1.4:1);
+        const pRefUnused = p;
+        // Keep the controlled player's own stamina in step with the input.
+        const sprintWanted = v.sprint;
+        const draining = sprintWanted || Math.hypot(p.vx,p.vy) > 200;
+        if(p.role!=='GK'){
+          if(draining) p.stamina = Math.max(0, p.stamina - 0.18*dt);
+          else p.stamina = Math.min(1, p.stamina + 0.10*dt);
+        }
+        const tired = p.role!=='GK' && p.stamina < 0.25;
+        const sp=p.speed*(tired ? 0.82 : (v.sprint ? 1.4 : 1));
         p.vx=v.x*sp; p.vy=v.y*sp;
         if(input.mouse.down){
           const dx=input.mouse.x-p.x, dy=input.mouse.y-p.y; const d=Math.hypot(dx,dy)||1;
